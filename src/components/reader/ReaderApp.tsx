@@ -1,6 +1,7 @@
 import { FileQuestion } from 'lucide-react';
 import type { PageViewport } from 'pdfjs-dist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReaderVisualContext } from '../../services/readerVisualContext';
 import { WorkspaceSurface } from '../../App';
 import { AnnotationInspector } from '../annotations/AnnotationInspector';
 import { AnnotationToolbar } from '../annotations/AnnotationToolbar';
@@ -742,7 +743,7 @@ export function ReaderApp() {
           />}
         </>}
       </section>
-      {assistantOpen && <><div className="reader-divider" role="separator" aria-orientation="vertical" onPointerDown={startResize} /><aside className="reader-assistant"><WorkspaceSurface /></aside></>}
+      {assistantOpen && <><div className="reader-divider" role="separator" aria-orientation="vertical" onPointerDown={startResize} /><aside className="reader-assistant"><ReaderVisualContext.Provider value={pdfDocument ? { document: pdfDocument, page } : null}><WorkspaceSurface /></ReaderVisualContext.Provider></aside></>}
     </div>
     {selectionToolbar && <SelectionToolbar x={selectionToolbar.x} y={selectionToolbar.y} language={uiLanguage} onAction={(action) => void useSelectedText(action)} />}
     {libraryDialogOpen && paper && <SaveToLibraryDialog

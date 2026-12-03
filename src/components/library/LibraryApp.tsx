@@ -215,27 +215,27 @@ export function LibraryApp() {
           <div><h1>{store.scope.startsWith('collection:') ? collectionLabel(snapshot.collections, store.scope.slice(11)) : store.scope === 'all' ? text(language, 'All papers', '全部论文') : text(language, ({ recent: 'Recently read', favorite: 'Starred', duplicates: 'Duplicates', trash: 'Trash' } as Record<string, string>)[store.scope] || store.scope, ({ recent: '最近阅读', favorite: '已加星标', duplicates: '重复项', trash: '废纸篓' } as Record<string, string>)[store.scope] || store.scope)}</h1><span>{text(language, `${papers.length} items`, `${papers.length} 项`)}</span></div>
           {store.scope === 'duplicates' && <button className="secondary-command" onClick={() => setDialog('duplicates')}><Copy /> {text(language, 'Review duplicates', '检查重复项')}</button>}
         </div>
-        {selected.length > 0 && <div className="bulk-toolbar">
+        <div className="bulk-toolbar" role="group" aria-label={text(language, 'Paper actions', '论文操作')}>
           <span>{text(language, `${selected.length} selected`, `已选择 ${selected.length} 项`)}</span>
-          <button title={text(language, 'Toggle star', '切换星标')} onClick={() => void applyToSelected((paper) => updatePaperMetadata(paper.id, { favorite: !paper.favorite }).then(() => undefined))}><Star /> {text(language, 'Star', '星标')}</button>
-          <select value={bulkCollection} aria-label={text(language, 'Add selected papers to collection', '将所选论文添加到集合')} onChange={(event) => {
+          <button disabled={!selected.length} title={text(language, 'Toggle star', '切换星标')} onClick={() => void applyToSelected((paper) => updatePaperMetadata(paper.id, { favorite: !paper.favorite }).then(() => undefined))}><Star /> {text(language, 'Star', '星标')}</button>
+          <select disabled={!selected.length} value={bulkCollection} aria-label={text(language, 'Add selected papers to collection', '将所选论文添加到集合')} onChange={(event) => {
             const value = event.target.value;
             setBulkCollection('');
             if (value) void applyToSelected((paper) => addPaperToCollection(paper.id, value));
           }}>
             <option value="">{text(language, 'Add to collection…', '添加到集合…')}</option>{snapshot.collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
           </select>
-          <div className="bulk-tag"><Tags /><input value={bulkTag} placeholder={text(language, 'Add tag', '添加标签')} onChange={(event) => setBulkTag(event.target.value)} onKeyDown={(event) => {
+          <div className="bulk-tag"><Tags /><input disabled={!selected.length} value={bulkTag} placeholder={text(language, 'Add tag', '添加标签')} onChange={(event) => setBulkTag(event.target.value)} onKeyDown={(event) => {
             if (event.key === 'Enter' && bulkTag.trim()) void mutate(async () => {
               await addTag(selectedOrActive.map((paper) => paper.id), bulkTag);
               setBulkTag('');
             });
           }} /></div>
           {store.scope === 'trash'
-            ? <button onClick={() => void applyToSelected((paper) => restorePaper(paper.id))}><ArchiveRestore /> {text(language, 'Restore', '恢复')}</button>
-            : <button className="danger-command" onClick={() => void applyToSelected((paper) => movePaperToTrash(paper.id))}><Trash2 /> {text(language, 'Trash', '移入废纸篓')}</button>}
-          <button className="clear-selection" title={text(language, 'Clear selection', '清除选择')} onClick={store.clearSelection}><X /></button>
-        </div>}
+            ? <button disabled={!selected.length} onClick={() => void applyToSelected((paper) => restorePaper(paper.id))}><ArchiveRestore /> {text(language, 'Restore', '恢复')}</button>
+            : <button disabled={!selected.length} className="danger-command" onClick={() => void applyToSelected((paper) => movePaperToTrash(paper.id))}><Trash2 /> {text(language, 'Trash', '移入废纸篓')}</button>}
+          <button disabled={!selected.length} className="clear-selection" title={text(language, 'Clear selection', '清除选择')} onClick={store.clearSelection}><X /></button>
+        </div>
         <PaperTable
           language={language}
           papers={papers}

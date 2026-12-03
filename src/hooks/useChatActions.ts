@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { ReaderVisualContext, renderVisualPage, visualPage } from '../services/readerVisualContext';
+import { useCallback, useContext } from 'react';
 import { sendToCodex, sendToOpenAI } from '../services/bridge';
 import { useAppStore } from '../store/useAppStore';
 import { readPaperText } from '../services/files';
@@ -11,6 +12,7 @@ import {
 } from '../services/paperContext';
 
 export function useChatActions() {
+  const reader = useContext(ReaderVisualContext);
   const store = useAppStore();
   const submit = useCallback(async (question: string, replaceAssistantId?: string) => {
     const current = useAppStore.getState();
@@ -103,6 +105,8 @@ export function useChatActions() {
         .filter((item) => item.kind === 'image' && item.dataUrl)
         .slice(-2)
         .map((item) => item.dataUrl as string);
+      const imagePage = reader && !images.length ? visualPage(question, paperChunks, reader.page) : undefined;
+      if (reader && imagePage) images.push(await renderVisualPage(reader.document, imagePage));
       const paperContext = buildPaperContext({
         paper: current.paper,
         chunks: paperChunks,
@@ -114,6 +118,7 @@ export function useChatActions() {
         : '';
       const context = [
         paperContext,
+        imagePage ? `Attached PDF image: [Page ${imagePage}]. Verify the requested figure or table label before interpreting it.` : '',
         attachmentContext,
         quotedContext,
         `RECENT CONVERSATION\n${history}`,
@@ -183,6 +188,6 @@ export function useChatActions() {
       if (streamTimer !== undefined) clearTimeout(streamTimer);
       current.setSending(false);
     }
-  }, []);
+  }, [reader]);
   return { submit, sending: store.sending };
 }

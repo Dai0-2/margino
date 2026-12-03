@@ -455,3 +455,4 @@
   .duplicate-list article { grid-template-columns: 1fr; }
   .duplicate-list article > i { height: 20px; }
 }
+.bulk-toolbar :is(button, select, input):disabled, .bulk-toolbar .bulk-tag:has(input:disabled) { opacity: .55; cursor: default; } .bulk-toolbar .bulk-tag input:disabled { opacity: 1; }
