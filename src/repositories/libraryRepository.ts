@@ -40,7 +40,7 @@ export async function listLibraryPapers(includeTrash = false): Promise<PaperInfo
     .sort((left, right) => (right.updatedAt || 0) - (left.updatedAt || 0));
 }
 
-export async function savePaperToLibrary(paperId: string): Promise<PaperInfo> {
+export async function savePaperToLibrary(paperId: string, star = true): Promise<PaperInfo> {
   const db = await openPaperFlowDatabase();
   const paper = await db.transaction('rw', db.papers, db.syncState, db.syncOps, async () => {
     const current = await db.papers.get(paperId);
@@ -49,13 +49,13 @@ export async function savePaperToLibrary(paperId: string): Promise<PaperInfo> {
     const { version, operation } = await versionAndRecord(db, 'paper', paperId, 'put', {
       ...current,
       libraryState: 'saved',
-      favorite: true,
+      favorite: star || Boolean(current.favorite),
       updatedAt: now,
     });
     const paper: PaperInfo = {
       ...current,
       libraryState: 'saved',
-      favorite: true,
+      favorite: star || Boolean(current.favorite),
       deletedAt: undefined,
       createdAt: current.createdAt || now,
       accessedAt: now,

@@ -68,6 +68,20 @@ async function databaseState(page: Page): Promise<{
   });
 }
 
+test('reopens a picked PDF from the library without another file selection', async ({ page }, testInfo) => {
+  const fixture = testInfo.outputPath('reopen-from-library.pdf');
+  await createFixture(fixture);
+  await page.goto('/reader.html');
+  await page.locator('input[type="file"]').setInputFiles(fixture);
+  await expect(page).toHaveURL(/paperId=content%3A/i);
+  await page.reload();
+  await expect(page.getByTitle('Stored on this device · available offline')).toBeVisible();
+  await page.goto('/library.html');
+  const reopened = page.context().waitForEvent('page');
+  await page.getByText('reopen-from-library', { exact: true }).first().dblclick();
+  await expect((await reopened).getByTitle('Stored on this device · available offline')).toBeVisible();
+});
+
 test('stores a PDF offline and runs cancellable local OCR', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const fixture = testInfo.outputPath('offline-ocr.pdf');
@@ -78,7 +92,14 @@ test('stores a PDF offline and runs cancellable local OCR', async ({ page }, tes
   await expect(page.getByLabel('Page number')).toHaveValue('1');
   await expect.poll(async () => (await databaseState(page)).paperId).toBeTruthy();
 
-  await page.getByTitle('Save to Margino').click();
+  await expect(page).toHaveURL(/paperId=content%3A/i);
+  const beforeReload = await databaseState(page);
+  expect(beforeReload.libraryState).toBe('saved');
+  await page.reload();
+  await expect(page.getByTitle('Stored on this device · available offline')).toBeVisible();
+  expect((await databaseState(page)).paperId).toBe(beforeReload.paperId);
+
+  await page.getByTitle('Manage Margino folders').click();
   const saveDialog = page.getByRole('dialog', { name: 'Save to Margino' });
   await expect(saveDialog).toBeVisible();
   const folderName = saveDialog.getByLabel('Folder name');
@@ -87,8 +108,8 @@ test('stores a PDF offline and runs cancellable local OCR', async ({ page }, tes
   await saveDialog.getByLabel('Parent folder').selectOption({ label: 'Models' });
   await folderName.fill('OPD');
   await saveDialog.getByRole('button', { name: 'Create' }).click();
-  await saveDialog.getByRole('checkbox', { name: 'Keep a local offline PDF' }).check();
-  await saveDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(saveDialog.getByRole('checkbox', { name: 'Keep a local offline PDF' })).toBeChecked();
+  await saveDialog.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(page.getByTitle('Manage Margino folders')).toBeVisible();
   await expect.poll(async () => (await databaseState(page)).libraryState).toBe('saved');
   await expect(page.getByTitle('Stored on this device · available offline')).toBeVisible();

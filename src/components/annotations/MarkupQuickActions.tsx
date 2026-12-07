@@ -127,6 +127,10 @@ export function MarkupQuickActions({
     }
   };
 
+  const saveComment = async () => {
+    if (!saving && await update({ comment: comment.trim() })) setCommentOpen(false);
+  };
+
   return <div
     className="markup-quick-actions"
     data-annotation-action
@@ -202,11 +206,11 @@ export function MarkupQuickActions({
         placeholder={text(language, 'Add a comment to this highlight', '为这处高亮添加评论')}
         onChange={(event) => setComment(event.target.value)}
         onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          if (event.key === 'Enter' && !event.shiftKey && !event.altKey
+              && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
             event.preventDefault();
-            void update({ comment: comment.trim() }).then((saved) => {
-              if (saved) setCommentOpen(false);
-            });
+            event.stopPropagation();
+            if (!event.repeat) void saveComment();
           }
         }}
       />
@@ -214,9 +218,8 @@ export function MarkupQuickActions({
         <button
           type="button"
           disabled={saving}
-          onClick={() => void update({ comment: comment.trim() }).then((saved) => {
-            if (saved) setCommentOpen(false);
-          })}
+          title={text(language, 'Enter to save · Shift+Enter for a new line', '回车保存 · Shift+回车换行')}
+          onClick={() => void saveComment()}
         ><Save />{text(language, 'Save', '保存')}</button>
       </footer>
     </aside>}

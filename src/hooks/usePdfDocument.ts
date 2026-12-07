@@ -7,6 +7,8 @@ import { openPaperFlowDatabase } from '../db/PaperFlowDatabase';
 import { text } from '../i18n';
 import { contentHash, paperFromUrl } from '../services/paper';
 import { chunksFromPages } from '../services/paperContext';
+import { openPaperWorkspace } from '../services/database';
+import { savePaperToLibrary } from '../repositories/libraryRepository';
 import { indexPaper } from '../services/search/searchIndexer';
 import {
   isLocalFileAccessAllowed,
@@ -171,7 +173,7 @@ export function usePdfDocument() {
       const detectedPaper = paperFromUrl(nextSource.url || storedPaper?.url || `local:${nextSource.name}`, title);
       const basePaper = storedPaper ? { ...detectedPaper, ...storedPaper } : detectedPaper;
       const hashAlias = hash ? await db.paperAliases.get(`content-hash:${hash}`) : undefined;
-      const nextPaper: PaperInfo = {
+      let nextPaper: PaperInfo = {
         ...basePaper,
         id: nextSource.paperId || hashAlias?.paperId || (hash ? `content:${hash}` : basePaper.id),
         authors: metadataAuthor || basePaper.authors,
@@ -180,6 +182,34 @@ export function usePdfDocument() {
         pageCount: nextDocument.numPages,
         currentPage: 1,
       };
+      // A file picker grants bytes, not a reusable file URL. Persist before
+      // publishing the reloadable reader address.
+      if (bytes && !nextSource.documentId) {
+        const workspace = await openPaperWorkspace(nextPaper);
+        nextPaper = workspace.paper;
+        try {
+          const document = await storePdfDocument({ paper: nextPaper, data: bytes, name: nextSource.name, pageCount: nextDocument.numPages });
+          if (nextPaper.libraryState !== 'saved') nextPaper = await savePaperToLibrary(nextPaper.id, false);
+          if (generation !== loadGeneration.current) return;
+          setActiveDocument(document);
+          if (location.pathname.endsWith('/reader.html')) {
+            const address = new URL(location.href);
+            address.search = new URLSearchParams({ paperId: nextPaper.id }).toString();
+            if (window.parent !== window && location.protocol === 'chrome-extension:') {
+              // An arXiv/publisher page owns the top-level URL. Changing only
+              // the iframe's history would reopen the publisher PDF on reload.
+              const tab = await chrome.tabs.getCurrent();
+              if (typeof tab?.id !== 'number') throw new Error(text(uiLanguage, 'Could not identify the reader tab.', '无法定位当前阅读标签页。'));
+              await chrome.tabs.update(tab.id, { url: address.href });
+              return;
+            }
+            window.history.replaceState(window.history.state, '', address);
+          }
+        } catch (reason) {
+          if (generation !== loadGeneration.current) return;
+          setError(text(uiLanguage, 'Could not keep this PDF for reopening: ', '未能保存供下次打开的 PDF：') + errorMessage(reason, uiLanguage));
+        }
+      }
       pdfDocumentRef.current = nextDocument;
       sourceRef.current = nextSource;
       if (bytes) documentDataRef.current = bytes;
@@ -394,7 +424,10 @@ export function usePdfDocument() {
           return;
         }
       }
-      if (url && autoLoad) await prepareUrl(url, title);
+      if (url?.startsWith('local:')) {
+        setUrlDraft('');
+        setError(text(uiLanguage, 'No saved copy was found. Choose the original local PDF once to restore it.', '未找到这篇论文的离线副本。请重新选择一次原始 PDF，以后即可从资料库打开。'));
+      } else if (url && autoLoad) await prepareUrl(url, title);
       else if (paperId) {
         setError(cloudRestoreError || text(uiLanguage, 'The offline PDF is unavailable and this paper has no source URL to restore it.', '离线 PDF 不可用，且此论文没有可恢复的来源链接。'));
       }

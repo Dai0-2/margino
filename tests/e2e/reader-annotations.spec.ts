@@ -162,8 +162,14 @@ test('creates persistent annotations and exports a readable PDF copy', async ({ 
   await page.getByRole('button', { name: 'Add comment' }).click();
   const commentPopover = page.getByLabel('Highlight comment');
   await expect(commentPopover).toBeVisible();
-  await commentPopover.getByPlaceholder('Add a comment to this highlight').fill('Key evidence');
-  await commentPopover.getByRole('button', { name: 'Save', exact: true }).click();
+  const commentInput = commentPopover.getByRole('textbox');
+  await commentInput.fill('Key evidence');
+  await commentInput.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await expect(commentInput).toBeVisible();
+  await commentInput.press('Shift+Enter');
+  await expect(commentInput).toHaveValue('Key evidence\n');
+  await commentInput.press('Enter');
+  await expect(commentPopover).toBeHidden();
   await expect.poll(async () => (await annotationState(page)).annotations[0]?.comment).toBe('Key evidence');
   await page.getByTitle('My annotations').click();
   await expect(page.locator('.reader-annotations strong')).toHaveText('Key evidence');

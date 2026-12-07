@@ -95,7 +95,7 @@ export function aliasesForPaper(paper: PaperInfo): PaperAlias[] {
   add('arxiv', paper.arxivId || identifiers.arxivId);
   add('openreview', paper.openReviewId || identifiers.openReviewId);
   if (paper.authors) add('title-author', `${normalizeTitle(paper.title)}|${normalizeTitle(paper.authors.split(/,| and /i)[0])}`);
-  add('url', normalizeUrl(paper.url));
+  if (!paper.url.startsWith('local:')) add('url', normalizeUrl(paper.url));
   add('content-hash', paper.contentHash);
   return aliases;
 }
