@@ -280,3 +280,35 @@ test('creates persistent annotations and exports a readable PDF copy', async ({ 
 
   await page.screenshot({ path: testInfo.outputPath('reader-annotations.png'), fullPage: true });
 });
+
+test('reanchors old highlights after a layout change without rewriting stored notes', async ({ page }, testInfo) => {
+  const fixture = testInfo.outputPath('revision.pdf');
+  await createFixture(fixture);
+  await page.goto('/reader.html');
+  await page.locator('input[type="file"]').setInputFiles(fixture);
+  await expect(page).toHaveURL(/paperId=/);
+  await page.evaluate(async () => {
+    const request = indexedDB.open('paperflow-ai');
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      request.onsuccess = () => resolve(request.result);
+    });
+    const tx = db.transaction('annotations', 'readwrite');
+    for (const text of ['Stable text selection', 'removed passage']) {
+      tx.objectStore('annotations').put({
+        id: text, paperId: new URL(location.href).searchParams.get('paperId'),
+        text, page: 1, type: 'highlight', createdAt: Date.now(), comment: 'Old note',
+        quadPoints: [{ points: [{ x: 2, y: 18 }, { x: 90, y: 18 }, { x: 90, y: 4 }, { x: 2, y: 4 }] }],
+      });
+    }
+    await new Promise<void>((resolve) => { tx.oncomplete = () => resolve(); });
+    db.close();
+  });
+  await page.reload();
+  const mark = page.locator('.annotation-highlight');
+  await expect(mark).toHaveCount(1);
+  const original = await page.locator('.textLayer span').filter({ hasText: 'Stable text selection' }).boundingBox();
+  const box = await mark.boundingBox();
+  expect(Math.abs(box!.x - original!.x)).toBeLessThan(3);
+  expect(Math.abs(box!.y - original!.y)).toBeLessThan(5);
+  expect((await annotationState(page)).annotations).toHaveLength(2);
+});

@@ -92,8 +92,9 @@ export function buildPaperContext({
     ? `\n\nSELECTED TEXT (Page ${selection.page})\n${selection.text.slice(0, 8_000)}`
     : '';
   const queryTerms = terms(`${question} ${selection?.text || ''}`);
+  const focusPage = selection?.page || paper.currentPage;
   const ranked = [...chunks].sort((left, right) =>
-    relevance(right, queryTerms, paper.currentPage) - relevance(left, queryTerms, paper.currentPage),
+    relevance(right, queryTerms, focusPage) - relevance(left, queryTerms, focusPage),
   );
   let length = metadata.length + selected.length;
   const included: PaperChunk[] = [];

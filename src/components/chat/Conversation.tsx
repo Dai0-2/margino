@@ -1,4 +1,4 @@
-import { Bookmark, Check, Copy, MessageSquareQuote, Pencil, RefreshCw, Tag, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Bookmark, Check, Copy, MessageSquareQuote, Pencil, Quote, RefreshCw, Tag, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
@@ -27,7 +27,7 @@ function noteTitle(content: string, language: 'en' | 'zh'): string {
 }
 
 export function Conversation() {
-  const { messages, paper, uiLanguage, sending, updateMessage, setDraft, setMessages, setPaper, setQuotedReply } = useAppStore();
+  const { messages, paper, uiLanguage, sending, updateMessage, setDraft, setMessages, setPaper, setQuotedReply, setSelection } = useAppStore();
   const { submit } = useChatActions();
   const [tagging, setTagging] = useState<string | null>(null);
   const [feedbackFor, setFeedbackFor] = useState<string | null>(null);
@@ -87,8 +87,25 @@ export function Conversation() {
     await navigator.clipboard.writeText(content); updateMessage(id, { copied: true });
     window.setTimeout(() => updateMessage(id, { copied: false }), 1400);
   };
-  const edit = (index: number, content: string) => {
-    setDraft(content);
+  const edit = (index: number) => {
+    const target = messages[index];
+    if (!target) return;
+    setDraft(target.content);
+    if (target.selectedText && paper) {
+      setSelection({
+        id: crypto.randomUUID(),
+        paperId: paper.id,
+        page: target.selectedPage || paper.currentPage || 1,
+        text: target.selectedText,
+        createdAt: Date.now(),
+      });
+    }
+    if (target.quotedText) {
+      setQuotedReply({
+        messageId: target.quotedMessageId || '',
+        text: target.quotedText,
+      });
+    }
     setMessages(messages.slice(0, index));
     requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('paperflow:focus-composer')));
   };
@@ -139,6 +156,13 @@ export function Conversation() {
           <MessageSquareQuote size={13} />
           <span>{message.quotedText}</span>
         </div>}
+        {message.role === 'user' && message.selectedText && <div className="message-quote message-selection-quote">
+          <Quote size={13} />
+          <div className="message-quote-content">
+            {message.selectedPage !== undefined && <strong>{text(uiLanguage, `Page ${message.selectedPage}`, `第 ${message.selectedPage} 页`)}</strong>}
+            <span>{message.selectedText}</span>
+          </div>
+        </div>}
         <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, {
@@ -153,7 +177,7 @@ export function Conversation() {
       {!!message.tags?.length && <div className="message-tags">{message.tags.map((tag) => <button key={tag} onClick={() => toggleTag(message.id, tag, message.tags)}>{tag}<X size={10} /></button>)}</div>}
       {!message.pending && <div className="message-actions" aria-label={text(uiLanguage, 'Message actions', '消息操作')}>
         <button title={text(uiLanguage, 'Copy', '复制')} onClick={() => void copy(message.id, message.content)}>{message.copied ? <Check size={14} /> : <Copy size={14} />}</button>
-        {message.role === 'user' && <button disabled={sending} title={text(uiLanguage, 'Edit and resend', '编辑并重新发送')} onClick={() => edit(index, message.content)}><Pencil size={14} /></button>}
+        {message.role === 'user' && <button disabled={sending} title={text(uiLanguage, 'Edit and resend', '编辑并重新发送')} onClick={() => edit(index)}><Pencil size={14} /></button>}
         {message.role === 'assistant' && <><button disabled={sending} title={text(uiLanguage, 'Regenerate', '重新生成')} onClick={() => regenerate(index, message.id)}><RefreshCw size={14} /></button><button disabled={savingNote === message.id || message.saved} data-active={message.saved} title={message.saved ? text(uiLanguage, 'Saved as a library note', '已收藏为资料库笔记') : text(uiLanguage, 'Save as a library note', '收藏为资料库笔记')} onClick={() => void save(message.id, message.content)}>{message.saved ? <Check size={14} /> : <Bookmark size={14} />}</button><button data-active={tagging === message.id} title={text(uiLanguage, 'Add tag', '添加标签')} onClick={() => setTagging(tagging === message.id ? null : message.id)}><Tag size={14} /></button><button data-active={message.feedback === 'up'} title={text(uiLanguage, 'Helpful', '有帮助')} onClick={() => updateMessage(message.id, { feedback: message.feedback === 'up' ? undefined : 'up', feedbackDetail: undefined })}><ThumbsUp size={14} /></button><button data-active={message.feedback === 'down'} title={text(uiLanguage, 'Not helpful', '没有帮助')} onClick={() => { updateMessage(message.id, { feedback: 'down' }); setFeedbackFor(message.id); }}><ThumbsDown size={14} /></button></>}
       </div>}
       {saveError?.id === message.id && <div className="message-save-error" role="alert">{saveError.message}</div>}

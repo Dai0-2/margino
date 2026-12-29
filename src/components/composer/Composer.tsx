@@ -10,8 +10,11 @@ import { text } from '../../i18n';
 export function Composer() {
   const [modelsOpen, setModelsOpen] = useState(false); const [attachmentsOpen, setAttachmentsOpen] = useState(false); const [fileError, setFileError] = useState(''); const [readingFile, setReadingFile] = useState(false);
   const zone = useRef<HTMLDivElement>(null); const textarea = useRef<HTMLTextAreaElement>(null); const documentInput = useRef<HTMLInputElement>(null); const imageInput = useRef<HTMLInputElement>(null);
-  const { model, providerMode, uiLanguage, promptLanguage, draft, paper, selection, quotedReply, bridgeState, apiState, attachments, sending, setDraft, setSelection, setQuotedReply, addAttachment, removeAttachment } = useAppStore();
+  const { model, codexModels, providerMode, uiLanguage, promptLanguage, draft, paper, selection, quotedReply, bridgeState, apiState, attachments, sending, setDraft, setSelection, setQuotedReply, addAttachment, removeAttachment } = useAppStore();
   const { submit } = useChatActions();
+  const modelLabel = model === 'ChatGPT via Codex' && codexModels.length
+    ? text(uiLanguage, 'Auto · ', '自动 · ') + codexModels[0]
+    : model;
   const value = draft;
   useEffect(() => { if (!textarea.current) return; textarea.current.style.height = '0'; textarea.current.style.height = `${Math.min(textarea.current.scrollHeight, 128)}px`; }, [value]);
   useEffect(() => {
@@ -69,7 +72,7 @@ export function Composer() {
       <input ref={documentInput} hidden type="file" accept="application/pdf,.pdf,text/plain,.txt,.md" onChange={(event) => { void selectFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
       <input ref={imageInput} hidden type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { void selectFile(event.target.files?.[0]); event.currentTarget.value = ''; }} />
       <div className="composer-toolbar"><div className="composer-left"><div className="attachment-anchor"><button className="compact-icon" aria-label={text(uiLanguage, 'Add attachment', '添加附件')} onClick={() => setAttachmentsOpen((open) => !open)} disabled={readingFile}>{readingFile ? <LoaderCircle className="spin" size={16} /> : <Plus size={16} />}</button>{attachmentsOpen && <div className="popover attachment-popover" role="menu"><button onClick={() => documentInput.current?.click()}><FileText size={16} /><span><strong>{text(uiLanguage, 'Upload document', '上传文档')}</strong><small>PDF, TXT, Markdown</small></span></button><button onClick={() => imageInput.current?.click()}><Image size={16} /><span><strong>{text(uiLanguage, 'Upload image', '上传图片')}</strong><small>PNG, JPEG, WebP, GIF</small></span></button></div>}</div><button className="context-select"><span className="status-dot" />{attachments.length ? text(uiLanguage, `${attachments.length} files`, `${attachments.length} 个附件`) : paper ? text(uiLanguage, 'Paper', '论文') : text(uiLanguage, 'No paper', '无论文')}<ChevronDown size={13} /></button></div>
-        <div className="composer-right"><div className="model-anchor"><button className="model-trigger" onClick={() => setModelsOpen((v) => !v)}>{model}<ChevronDown size={13} /></button>{modelsOpen && <ModelSelector close={() => setModelsOpen(false)} />}</div><button className="send" disabled={!value.trim() || sending} onClick={() => void send()} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={16} /> : <ArrowUp size={16} />}</button></div>
+        <div className="composer-right"><div className="model-anchor"><button className="model-trigger" aria-haspopup="dialog" aria-expanded={modelsOpen} title={modelLabel} onClick={() => setModelsOpen((v) => !v)}><span>{modelLabel}</span><ChevronDown size={13} /></button>{modelsOpen && <ModelSelector close={() => setModelsOpen(false)} />}</div><button className="send" disabled={!value.trim() || sending} onClick={() => void send()} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={16} /> : <ArrowUp size={16} />}</button></div>
       </div>
     </div>
   </div>;

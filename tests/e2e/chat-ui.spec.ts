@@ -141,3 +141,24 @@ test('keeps assistant actions visible and saves an answer as a library note', as
   })).toBe(1);
   await page.screenshot({ path: testInfo.outputPath('chat-actions-model.png'), fullPage: true });
 });
+
+test('scrolls long Codex lists and retains a manual model selection', async ({ page }) => {
+  await page.setViewportSize({ width: 350, height: 510 });
+  await page.addInitScript(() => {
+    localStorage.setItem('paperflow:initialized', 'true');
+    localStorage.setItem('paperflow:codex-models', JSON.stringify(Array.from({ length: 60 }, (_, i) => 'test-model-' + i)));
+  });
+  await page.goto('/');
+  const trigger = page.locator('.model-trigger');
+  await trigger.click();
+  const panel = page.locator('.model-popover');
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())!.y).toBeGreaterThan(0);
+  await panel.getByRole('button', { name: 'test-model-59', exact: true }).click();
+  await expect(trigger).toHaveText('test-model-59');
+  await page.reload();
+  await expect(trigger).toHaveText('test-model-59');
+  await trigger.click();
+  await panel.getByRole('button', { name: /Auto/ }).click();
+  await expect(trigger).toHaveText('Auto · test-model-0');
+});

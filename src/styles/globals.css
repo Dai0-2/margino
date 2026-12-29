@@ -50,7 +50,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .message.user .message-label { justify-content: flex-end; padding-right: 2px; }
 .message.user .message-body { width: fit-content; max-width: 88%; margin-left: auto; padding: 10px 12px; font-size: calc(14px * var(--ui-font-scale, 1)); line-height: 1.58; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 14px 14px 4px 14px; }
 .message.user .message-actions { width: fit-content; margin-left: auto; }
-.message-quote { display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 6px; margin: 0 0 8px; padding: 0 0 7px; color: var(--muted); border-bottom: 1px solid var(--border); font-size: calc(11.5px * var(--ui-font-scale, 1)); line-height: 1.45; }.message-quote svg { margin-top: 2px; color: var(--brand); }.message-quote span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.message-quote { display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 6px; margin: 0 0 8px; padding: 0 0 7px; color: var(--muted); border-bottom: 1px solid var(--border); font-size: calc(11.5px * var(--ui-font-scale, 1)); line-height: 1.45; }.message-quote svg { margin-top: 2px; color: var(--brand); }.message-quote span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }.message-quote-content { min-width: 0; display: grid; gap: 2px; }.message-quote-content strong { color: var(--accent); font-size: calc(10px * var(--ui-font-scale, 1)); font-weight: 650; letter-spacing: .02em; }
 .message-runtime { display: flex; flex-wrap: wrap; gap: 8px; margin: -5px 0 9px 24px; color: var(--faint); font-size: calc(9.5px * var(--ui-font-scale, 1)); }
 .message-body p { margin: 0 0 13px; }.message-body p:last-child { margin-bottom: 0; }.message-body strong { font-weight: 620; }
 .message-body h1,
@@ -367,3 +367,22 @@ h1, h2, h3, h4, .brand, .paper-header h1, .empty-state h2, .view-content h2,
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 .api-setup-card { border-radius: 4px; }
+
+/* Top-layer menu stays inside the sidebar even with a long provider catalog. */
+.model-popover:popover-open {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.model-popover .model-group { overflow-y: auto; min-height: 72px; overscroll-behavior: contain; }
+.model-popover .model-group button { min-height: 34px; height: auto; text-align: left; overflow-wrap: anywhere; }
+.model-popover .model-group button[aria-pressed="true"] { background: var(--hover); color: var(--accent); }
+.model-popover .model-custom, .model-popover svg, .model-trigger svg, .composer-right .send { flex-shrink: 0; }
+.composer-right, .model-anchor { min-width: 0; }
+.model-trigger { max-width: 100%; }
+.model-trigger span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

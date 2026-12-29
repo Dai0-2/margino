@@ -157,6 +157,8 @@ export async function saveMessages(paperId: string, threadId: string, messages: 
         && current.content === message.content
         && current.quotedMessageId === message.quotedMessageId
         && current.quotedText === message.quotedText
+        && current.selectedText === message.selectedText
+        && current.selectedPage === message.selectedPage
         && current.sequence === sequence
         && current.feedback === message.feedback
         && current.saved === message.saved

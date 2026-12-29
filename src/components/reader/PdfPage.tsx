@@ -5,6 +5,7 @@ import type { PDFDocumentProxy, PageViewport, RenderTask } from 'pdfjs-dist';
 import type { AnnotationTool } from '../../hooks/useAnnotationTool';
 import type { AnnotationDraft } from '../../repositories/annotationRepository';
 import type { Annotation, Language } from '../../types';
+import { anchorPageMarkup } from '../../services/annotations/reanchor';
 import { AnnotationLayer } from '../annotations/AnnotationLayer';
 
 interface PdfPageProps {
@@ -221,6 +222,12 @@ export function PdfPage({
     };
   }, [document, nearViewport, onViewportReady, pageNumber, scale]);
 
+  const [positioned, setPositioned] = useState<Annotation[]>([]);
+  useLayoutEffect(() => {
+    if (!root.current || !viewport || scale !== committedScale.current || !annotations.length) return;
+    setPositioned(anchorPageMarkup(root.current, viewport, annotations));
+  }, [annotations, viewport, scale]);
+
   return <section
     ref={root}
     id={`page-${pageNumber}`}
@@ -258,7 +265,7 @@ export function PdfPage({
       </div>
       {viewport && <AnnotationLayer
         viewport={viewport}
-        annotations={annotations}
+        annotations={annotations.length ? positioned : annotations}
         translationAnnotations={translationAnnotations}
         tool={annotationTool}
         color={annotationColor}

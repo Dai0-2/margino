@@ -314,7 +314,7 @@ export function ReaderApp() {
       void translateAnnotation(annotation);
     } else {
       const prompts = {
-        ask: uiLanguage === 'zh' ? '基于选中内容回答：' : 'Answer using the selected passage:',
+        ask: '',
         explain: uiLanguage === 'zh' ? '解释这段内容，说明关键概念和推理步骤。' : 'Explain this passage, including its key concepts and reasoning.',
         summarize: uiLanguage === 'zh' ? '简洁总结这段内容。' : 'Summarize this passage concisely.',
       };

@@ -34,6 +34,8 @@ export interface Message {
   content: string;
   quotedMessageId?: string;
   quotedText?: string;
+  selectedText?: string;
+  selectedPage?: number;
   model?: string;
   firstTokenMs?: number;
   durationMs?: number;

@@ -16,10 +16,32 @@ export function useChatActions() {
   const store = useAppStore();
   const submit = useCallback(async (question: string, replaceAssistantId?: string) => {
     const current = useAppStore.getState();
-    if (!question.trim() || current.sending) return;
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion || current.sending) return;
     const ready = current.providerMode === 'api' ? current.apiState === 'connected' : current.bridgeState === 'connected';
     if (!ready) { current.setInitialized(false); return; }
-    const quotedReply = replaceAssistantId ? null : current.quotedReply;
+    const replacedIndex = replaceAssistantId
+      ? current.messages.findIndex((message) => message.id === replaceAssistantId)
+      : -1;
+    const priorUserMessage = replacedIndex > 0
+      ? [...current.messages.slice(0, replacedIndex)].reverse().find((message) => message.role === 'user')
+      : undefined;
+    const quotedReply = replaceAssistantId
+      ? (priorUserMessage?.quotedText
+        ? { messageId: priorUserMessage.quotedMessageId || '', text: priorUserMessage.quotedText }
+        : null)
+      : current.quotedReply;
+    const selectedPassage = replaceAssistantId
+      ? (priorUserMessage?.selectedText
+        ? {
+            id: priorUserMessage.id,
+            paperId: current.paper?.id || '',
+            page: priorUserMessage.selectedPage || current.paper?.currentPage || 1,
+            text: priorUserMessage.selectedText,
+            createdAt: priorUserMessage.createdAt || Date.now(),
+          }
+        : null)
+      : current.selection;
     const assistantId = replaceAssistantId || crypto.randomUUID();
     if (replaceAssistantId) current.updateMessage(assistantId, {
       content: current.uiLanguage === 'zh' ? '正在重新生成…' : 'Regenerating…',
@@ -37,9 +59,11 @@ export function useChatActions() {
         paperId: current.paper?.id,
         threadId: current.activeThreadId || undefined,
         role: 'user',
-        content: question.trim(),
+        content: trimmedQuestion,
         quotedMessageId: quotedReply?.messageId,
         quotedText: quotedReply?.text,
+        selectedText: selectedPassage?.text,
+        selectedPage: selectedPassage?.page,
         createdAt: Date.now(),
       });
       current.addMessage({
@@ -55,6 +79,7 @@ export function useChatActions() {
     }
     current.setDraft('');
     if (quotedReply) current.setQuotedReply(null);
+    if (!replaceAssistantId && selectedPassage) current.setSelection(null);
     current.setSending(true);
     const startedAt = performance.now();
     let firstTokenMs: number | undefined;
@@ -74,7 +99,7 @@ export function useChatActions() {
         paperChunks = await loadPaperChunks(current.paper.id).catch(() => []);
         if (paperChunks.length) current.setPaperChunks(paperChunks);
       }
-      if (current.paper && !paperChunks.length && !current.selection) {
+      if (current.paper && !paperChunks.length && !selectedPassage) {
         current.updateMessage(assistantId, {
           content: '',
           progress: current.uiLanguage === 'zh' ? '正在首次建立论文索引…' : 'Building the paper index for the first time…',
@@ -93,7 +118,14 @@ export function useChatActions() {
       const history = current.messages
         .filter((message) => !message.pending && message.id !== replaceAssistantId)
         .slice(-6)
-        .map((message) => `${message.role.toUpperCase()}: ${message.content}`)
+        .map((message) => {
+          const excerpt = message.selectedText
+            ? `[Quoted Page ${message.selectedPage || '?'}]: ${message.selectedText.slice(0, 400)}\n`
+            : message.quotedText
+              ? `[Quoted Answer]: ${message.quotedText.slice(0, 400)}\n`
+              : '';
+          return `${message.role.toUpperCase()}: ${excerpt}${message.content}`;
+        })
         .join('\n\n')
         .slice(-8_000);
       const attachmentContext = current.attachments
@@ -110,12 +142,21 @@ export function useChatActions() {
       const paperContext = buildPaperContext({
         paper: current.paper,
         chunks: paperChunks,
-        selection: current.selection,
-        question,
+        selection: selectedPassage,
+        question: trimmedQuestion,
       });
       const quotedContext = quotedReply
         ? `SELECTED ASSISTANT ANSWER\n${quotedReply.text}`
         : '';
+      const selectedPrompt = selectedPassage
+        ? `Referenced excerpt from Page ${selectedPassage.page} of the paper:\n"""\n${selectedPassage.text.slice(0, 4_000)}\n"""\nFocus your answer directly on this referenced excerpt first, using the surrounding paper context only to clarify or verify it.`
+        : '';
+      const quotedPrompt = quotedReply
+        ? `Referenced excerpt from previous assistant answer:\n"""\n${quotedReply.text.slice(0, 3_000)}\n"""`
+        : '';
+      const promptQuestion = selectedPrompt || quotedPrompt
+        ? [selectedPrompt, quotedPrompt, `User request:\n${trimmedQuestion}`].filter(Boolean).join('\n\n')
+        : trimmedQuestion;
       const context = [
         paperContext,
         imagePage ? `Attached PDF image: [Page ${imagePage}]. Verify the requested figure or table label before interpreting it.` : '',
@@ -144,9 +185,9 @@ export function useChatActions() {
         });
       };
       const result = current.providerMode === 'api'
-        ? await sendToOpenAI(question, context, images, current.model, current.apiBaseUrl, current.apiProtocol, responseLanguage, onEvent)
+        ? await sendToOpenAI(promptQuestion, context, images, current.model, current.apiBaseUrl, current.apiProtocol, responseLanguage, onEvent)
         : await sendToCodex(
-            question,
+            promptQuestion,
             context,
             images,
             current.model === 'ChatGPT via Codex' ? undefined : current.model,
@@ -173,7 +214,6 @@ export function useChatActions() {
         pending: false,
         error: true,
       });
-      if (current.selection) current.setSelection(null);
     } catch (reason) {
       current.updateMessage(assistantId, {
         content: reason instanceof Error
